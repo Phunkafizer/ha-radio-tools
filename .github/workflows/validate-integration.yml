@@ -1,0 +1,47 @@
+name: Validate Home Assistant Integration
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  marketplace:
+    name: Marketplace Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Marketplace requirements
+        uses: hacs/action@main
+        with:
+          category: integration
+          comment: false
+
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate integration files
+        uses: home-assistant/actions/hassfest@master
+
+  tests:
+    name: Unit Tests & Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install rf-protocols
+        run: pip install rf-protocols
+      - name: Run protocol unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Check Python and JSON syntax
+        run: |
+          python -c "import py_compile, json, pathlib; root = pathlib.Path('.'); [py_compile.compile(str(p), doraise=True) for p in root.rglob('*.py')]; [json.loads(p.read_text(encoding='utf-8')) for p in root.rglob('*.json')]"
+      - name: Check frontend JavaScript syntax
+        run: node --check custom_components/radio_tools/frontend/radio-tools-panel.js

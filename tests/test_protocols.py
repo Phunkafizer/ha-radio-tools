@@ -143,7 +143,10 @@ class TestProtocolEncoders(unittest.TestCase):
             protocols.build_command("does_not_exist", {})
 
     def test_fallback_fs20_matches_rf_protocols_fs20(self) -> None:
-        from rf_protocols.commands.fs20 import FS20Command, FS20CommandType
+        try:
+            from rf_protocols.commands.fs20 import FS20Command, FS20CommandType
+        except ImportError:
+            self.skipTest("rf_protocols.commands.fs20 not available in installed rf-protocols")
 
         ref = FS20Command(
             housecode="12344321",
