@@ -1,0 +1,12 @@
+{
+  "domain": "radio_tools",
+  "name": "Radio Tools",
+  "codeowners": ["@phunkafizer"],
+  "config_flow": true,
+  "dependencies": ["http", "panel_custom", "radio_frequency", "websocket_api"],
+  "documentation": "https://github.com/Phunkafizer/ha-radio-tools",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Phunkafizer/ha-radio-tools/issues",
+  "version": "0.3.0"
+}

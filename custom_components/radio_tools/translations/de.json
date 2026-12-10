@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Radio Tools",
+        "description": "Fügt das Radio-Tools-Panel zu Home Assistant hinzu, um Funkbefehle mit rf-protocols zu erzeugen, zu prüfen und zu senden.",
+        "data": {
+          "sidebar_title": "Titel in der Seitenleiste",
+          "sidebar_icon": "Icon in der Seitenleiste",
+          "require_admin": "Nur für Administratoren"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Radio Tools ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Radio-Tools-Panel Einstellungen",
+        "data": {
+          "sidebar_title": "Titel in der Seitenleiste",
+          "sidebar_icon": "Icon in der Seitenleiste",
+          "require_admin": "Nur für Administratoren"
+        }
+      }
+    }
+  }
+}
