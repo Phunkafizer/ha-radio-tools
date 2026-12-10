@@ -1,6 +1,7 @@
 {
   "domain": "radio_tools",
   "name": "Radio Tools",
+  "categories": ["hubs_protocols.wireless_protocols", "buttons_remotes"],
   "codeowners": ["@phunkafizer"],
   "config_flow": true,
   "dependencies": ["http", "panel_custom", "radio_frequency", "websocket_api"],
