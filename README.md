@@ -2,9 +2,18 @@
 
 A Home Assistant custom integration that adds a **Radio Tools** sidebar panel for building, previewing, capturing, and transmitting RF signals through any configured `radio_frequency` transmitter or receiver entity (such as [RFM Gateway](https://github.com/Phunkafizer/RFM-gateway) or RaspyRFM) using [`rf-protocols`](https://github.com/home-assistant-libs/rf-protocols).
 
-<p align="center">
-  <img src="./assets/hapanel.png" alt="Radio Tools Panel in Home Assistant showing Intertechno Rotary Wheel, Live RX Oscilloscope, and Signal Preview" width="900">
-</p>
+<table>
+  <tr>
+    <td align="center">
+      <img src="./assets/hapanel.png" alt="Intertechno Classic Rotary Code Wheel and Live RX Oscilloscope"><br>
+      <sub><b>Intertechno Classic Rotary Wheel &amp; Live RX Oscilloscope</b></sub>
+    </td>
+    <td align="center">
+      <img src="./assets/hapanel2.png" alt="Brennenstuhl / ELRO DIP-Switch Bank, Signal Preview, and Transmit History"><br>
+      <sub><b>Brennenstuhl / ELRO DIP-Switch &amp; Transmit History</b></sub>
+    </td>
+  </tr>
+</table>
 
 ## Supported Hardware & RF Devices
 
