@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from .button import RadioToolsButtonManager
 from .const import (
     CONF_REQUIRE_ADMIN,
     CONF_SIDEBAR_ICON,
@@ -29,20 +30,26 @@ from .switch import RadioToolsSwitchManager
 from .websocket_api import async_register_websocket_commands
 
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
-PLATFORMS: list[Platform] = [Platform.SWITCH]
+PLATFORMS: list[Platform] = [Platform.SWITCH, Platform.BUTTON]
 
 _KEY_SHARED_REGISTERED = "shared_registered"
 _KEY_PANEL_REGISTERED = "panel_registered"
 _KEY_SWITCH_MANAGER = "switch_manager"
+_KEY_BUTTON_MANAGER = "button_manager"
 
 
 async def _async_ensure_shared_setup(hass: HomeAssistant) -> None:
-    """Register static frontend assets, switch manager, and WebSocket commands once."""
+    """Register static frontend assets, entity managers, and WebSocket commands once."""
     domain_data = hass.data.setdefault(DOMAIN, {})
     if _KEY_SWITCH_MANAGER not in domain_data:
-        manager = RadioToolsSwitchManager(hass)
-        await manager.async_load()
-        domain_data[_KEY_SWITCH_MANAGER] = manager
+        switch_manager = RadioToolsSwitchManager(hass)
+        await switch_manager.async_load()
+        domain_data[_KEY_SWITCH_MANAGER] = switch_manager
+
+    if _KEY_BUTTON_MANAGER not in domain_data:
+        button_manager = RadioToolsButtonManager(hass)
+        await button_manager.async_load()
+        domain_data[_KEY_BUTTON_MANAGER] = button_manager
 
     if domain_data.get(_KEY_SHARED_REGISTERED):
         return
@@ -125,9 +132,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a Radio Tools config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     domain_data = hass.data.get(DOMAIN, {})
-    manager: RadioToolsSwitchManager | None = domain_data.get(_KEY_SWITCH_MANAGER)
-    if manager is not None:
-        manager.detach_platform()
+    switch_manager: RadioToolsSwitchManager | None = domain_data.get(_KEY_SWITCH_MANAGER)
+    if switch_manager is not None:
+        switch_manager.detach_platform()
+    button_manager: RadioToolsButtonManager | None = domain_data.get(_KEY_BUTTON_MANAGER)
+    if button_manager is not None:
+        button_manager.detach_platform()
     if domain_data.get(_KEY_PANEL_REGISTERED):
         frontend.async_remove_panel(hass, PANEL_URL_PATH)
         domain_data[_KEY_PANEL_REGISTERED] = False

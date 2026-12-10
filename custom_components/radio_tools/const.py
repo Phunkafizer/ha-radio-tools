@@ -1,7 +1,7 @@
 """Constants for the Radio Tools integration."""
 
 DOMAIN = "radio_tools"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 PANEL_URL_PATH = "radio-tools"
 PANEL_WEBCOMPONENT_NAME = "radio-tools-panel"
