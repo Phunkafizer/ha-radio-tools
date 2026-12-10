@@ -26,15 +26,17 @@ from .const import (
     PANEL_WEBCOMPONENT_NAME,
     STATIC_URL_PATH,
 )
+from .light import RadioToolsLightManager
 from .switch import RadioToolsSwitchManager
 from .websocket_api import async_register_websocket_commands
 
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
-PLATFORMS: list[Platform] = [Platform.SWITCH, Platform.BUTTON]
+PLATFORMS: list[Platform] = [Platform.SWITCH, Platform.LIGHT, Platform.BUTTON]
 
 _KEY_SHARED_REGISTERED = "shared_registered"
 _KEY_PANEL_REGISTERED = "panel_registered"
 _KEY_SWITCH_MANAGER = "switch_manager"
+_KEY_LIGHT_MANAGER = "light_manager"
 _KEY_BUTTON_MANAGER = "button_manager"
 
 
@@ -45,6 +47,11 @@ async def _async_ensure_shared_setup(hass: HomeAssistant) -> None:
         switch_manager = RadioToolsSwitchManager(hass)
         await switch_manager.async_load()
         domain_data[_KEY_SWITCH_MANAGER] = switch_manager
+
+    if _KEY_LIGHT_MANAGER not in domain_data:
+        light_manager = RadioToolsLightManager(hass)
+        await light_manager.async_load()
+        domain_data[_KEY_LIGHT_MANAGER] = light_manager
 
     if _KEY_BUTTON_MANAGER not in domain_data:
         button_manager = RadioToolsButtonManager(hass)
@@ -135,6 +142,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     switch_manager: RadioToolsSwitchManager | None = domain_data.get(_KEY_SWITCH_MANAGER)
     if switch_manager is not None:
         switch_manager.detach_platform()
+    light_manager: RadioToolsLightManager | None = domain_data.get(_KEY_LIGHT_MANAGER)
+    if light_manager is not None:
+        light_manager.detach_platform()
     button_manager: RadioToolsButtonManager | None = domain_data.get(_KEY_BUTTON_MANAGER)
     if button_manager is not None:
         button_manager.detach_platform()

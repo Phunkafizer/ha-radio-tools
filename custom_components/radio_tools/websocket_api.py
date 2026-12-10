@@ -39,6 +39,8 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_send_command)
     websocket_api.async_register_command(hass, ws_create_switch)
     websocket_api.async_register_command(hass, ws_delete_switch)
+    websocket_api.async_register_command(hass, ws_create_light)
+    websocket_api.async_register_command(hass, ws_delete_light)
     websocket_api.async_register_command(hass, ws_create_button)
     websocket_api.async_register_command(hass, ws_delete_button)
     websocket_api.async_register_command(hass, ws_subscribe_rx)
@@ -129,8 +131,10 @@ def ws_get_info(
     """Return available protocols, RF entities, and created switches/buttons."""
     domain_data = hass.data.get(DOMAIN, {})
     switch_manager = domain_data.get("switch_manager")
+    light_manager = domain_data.get("light_manager")
     button_manager = domain_data.get("button_manager")
     switches = switch_manager.list_switches() if switch_manager is not None else []
+    lights = light_manager.list_lights() if light_manager is not None else []
     buttons = button_manager.list_buttons() if button_manager is not None else []
     connection.send_result(
         msg["id"],
@@ -139,6 +143,7 @@ def ws_get_info(
             "transmitters": _list_transmitters(hass),
             "receivers": _list_receivers(hass),
             "switches": switches,
+            "lights": lights,
             "buttons": buttons,
         },
     )
@@ -301,6 +306,92 @@ async def ws_delete_switch(
         {
             "deleted": msg["switch_id"],
             "switches": manager.list_switches(),
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "radio_tools/create_light",
+        vol.Required("name"): str,
+        vol.Required("transmitter_entity_id"): str,
+        vol.Required("protocol"): str,
+        vol.Optional("params", default={}): dict,
+        vol.Optional("dimmable"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_create_light(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Create a persistent Home Assistant light entity for an RF protocol."""
+    manager = hass.data.get(DOMAIN, {}).get("light_manager")
+    if manager is None:
+        connection.send_error(
+            msg["id"], "not_ready", "Radio Tools light manager is not initialized"
+        )
+        return
+
+    try:
+        created = await manager.async_create_light(
+            name=msg["name"],
+            protocol=msg["protocol"],
+            transmitter_entity_id=msg["transmitter_entity_id"],
+            params=msg["params"],
+            dimmable=msg.get("dimmable"),
+        )
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_params", str(err))
+        return
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "create_failed", str(err))
+        return
+
+    connection.send_result(
+        msg["id"],
+        {
+            "light": created,
+            "lights": manager.list_lights(),
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "radio_tools/delete_light",
+        vol.Required("light_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_delete_light(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Delete a previously created Radio Tools light entity."""
+    manager = hass.data.get(DOMAIN, {}).get("light_manager")
+    if manager is None:
+        connection.send_error(
+            msg["id"], "not_ready", "Radio Tools light manager is not initialized"
+        )
+        return
+
+    try:
+        await manager.async_delete_light(msg["light_id"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "not_found", str(err))
+        return
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "delete_failed", str(err))
+        return
+
+    connection.send_result(
+        msg["id"],
+        {
+            "deleted": msg["light_id"],
+            "lights": manager.list_lights(),
         },
     )
 

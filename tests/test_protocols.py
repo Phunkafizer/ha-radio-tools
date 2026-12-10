@@ -185,6 +185,30 @@ class TestProtocolEncoders(unittest.TestCase):
         with self.assertRaises(ValueError):
             protocols.build_switch_params("raw_ook", {"timings": "350, -350"})
 
+    def test_build_dim_command(self) -> None:
+        kaku_half = protocols.build_dim_command(
+            "kaku", {"id": 99, "group": False, "channel": 2}, 128
+        )
+        self.assertEqual(kaku_half.summary["action"], "DIM 50%")
+
+        kaku_off = protocols.build_dim_command(
+            "kaku", {"id": 99, "group": False, "channel": 2}, 0
+        )
+        self.assertEqual(kaku_off.summary["action"], "OFF")
+
+        fs_half = protocols.build_dim_command(
+            "fs20", {"housecode": "11111111", "address": "1112"}, 128
+        )
+        self.assertEqual(fs_half.summary["command"], "ON_50_PERCENT")
+
+        fs_off = protocols.build_dim_command(
+            "fs20", {"housecode": "11111111", "address": "1112"}, 0
+        )
+        self.assertEqual(fs_off.summary["command"], "OFF")
+
+        with self.assertRaises(ValueError):
+            protocols.build_dim_command("brennenstuhl", {"system_code": "10101", "unit": "A"}, 128)
+
 
 if __name__ == "__main__":
     unittest.main()

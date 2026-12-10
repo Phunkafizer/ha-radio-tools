@@ -182,6 +182,7 @@ class ProtocolSpec:
     builder: Callable[[dict[str, Any]], BuildResult]
     quick_toggle_field: str | None = None
     switchable: bool = False
+    dimmable: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Serialize protocol specification for the frontend."""
@@ -193,6 +194,7 @@ class ProtocolSpec:
             "default_frequency": self.default_frequency,
             "quick_toggle_field": self.quick_toggle_field,
             "switchable": self.switchable or self.quick_toggle_field is not None,
+            "dimmable": self.dimmable,
             "fields": [f.as_dict() for f in self.fields],
         }
 
@@ -672,6 +674,7 @@ def _build_registry() -> dict[str, ProtocolSpec]:
                 ),
                 default_frequency=433_920_000,
                 quick_toggle_field="on",
+                dimmable=True,
                 fields=[
                     FieldSpec(
                         key="id",
@@ -802,6 +805,7 @@ def _build_registry() -> dict[str, ProtocolSpec]:
                 ),
                 default_frequency=868_350_000,
                 switchable=True,
+                dimmable=True,
                 fields=[
                     FieldSpec(
                         key="housecode",
@@ -1455,4 +1459,29 @@ def build_switch_params(
     build_command(protocol_id, on_params)
     build_command(protocol_id, off_params)
     return on_params, off_params
+
+
+def build_dim_command(
+    protocol_id: str, base_params: dict[str, Any], brightness: int
+) -> BuildResult:
+    """Build a dimmable RF command from Home Assistant brightness (0..255)."""
+    clamped = max(0, min(255, int(brightness)))
+
+    if protocol_id == "kaku":
+        if clamped == 0:
+            return build_command("kaku", {**base_params, "mode": "switch", "on": False})
+        dimlevel = max(1, min(100, round(clamped * 100 / 255)))
+        return build_command(
+            "kaku", {**base_params, "mode": "dim", "dimlevel": dimlevel}
+        )
+
+    if protocol_id == "fs20":
+        if clamped == 0:
+            return build_command("fs20", {**base_params, "command": "OFF"})
+        # FS20 brightness levels 1..16 correspond to 6.25%..100%
+        step = max(1, min(16, round(clamped * 16 / 255)))
+        return build_command("fs20", {**base_params, "command": str(step)})
+
+    raise ValueError(f"Protocol '{protocol_id}' does not support dimming")
+
 

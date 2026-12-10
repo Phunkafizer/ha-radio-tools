@@ -46,6 +46,7 @@ class RadioToolsPanel extends HTMLElement {
     this._transmitters = [];
     this._receivers = [];
     this._switches = [];
+    this._lights = [];
     this._buttons = [];
     this._selectedTransmitter = "";
     this._selectedReceiver = "";
@@ -59,8 +60,9 @@ class RadioToolsPanel extends HTMLElement {
     this._rxFrames = [];
     this._selectedRxIndex = 0;
 
-    this._showCreateEntity = null; // null | "switch" | "button"
+    this._showCreateEntity = null; // null | "switch" | "light" | "button"
     this._newEntityName = "";
+    this._newLightDimmable = true;
     this._preview = null;
     this._status = null; // { type: "success" | "error" | "info", text: string }
     this._history = [];
@@ -112,6 +114,7 @@ class RadioToolsPanel extends HTMLElement {
       this._transmitters = Array.isArray(info.transmitters) ? info.transmitters : [];
       this._receivers = Array.isArray(info.receivers) ? info.receivers : [];
       this._switches = Array.isArray(info.switches) ? info.switches : [];
+      this._lights = Array.isArray(info.lights) ? info.lights : [];
       this._buttons = Array.isArray(info.buttons) ? info.buttons : [];
 
       if (
@@ -406,24 +409,41 @@ class RadioToolsPanel extends HTMLElement {
     this._status = null;
     this._render();
 
-    const wsType = kind === "button" ? "radio_tools/create_button" : "radio_tools/create_switch";
+    const wsType =
+      kind === "button"
+        ? "radio_tools/create_button"
+        : kind === "light"
+          ? "radio_tools/create_light"
+          : "radio_tools/create_switch";
+
+    const payload = {
+      type: wsType,
+      name,
+      transmitter_entity_id: this._selectedTransmitter,
+      protocol: proto.id,
+      params: { ...this._getParams(proto.id) },
+    };
+    if (kind === "light" && proto.dimmable) {
+      payload.dimmable = Boolean(this._newLightDimmable);
+    }
 
     try {
-      const res = await this._hass.callWS({
-        type: wsType,
-        name,
-        transmitter_entity_id: this._selectedTransmitter,
-        protocol: proto.id,
-        params: { ...this._getParams(proto.id) },
-      });
+      const res = await this._hass.callWS(payload);
       if (kind === "button") {
         this._buttons = Array.isArray(res.buttons) ? res.buttons : this._buttons;
+      } else if (kind === "light") {
+        this._lights = Array.isArray(res.lights) ? res.lights : this._lights;
       } else {
         this._switches = Array.isArray(res.switches) ? res.switches : this._switches;
       }
       this._showCreateEntity = null;
       this._newEntityName = "";
-      const entId = (kind === "button" ? res.button?.entity_id : res.switch?.entity_id) || name;
+      const entId =
+        (kind === "button"
+          ? res.button?.entity_id
+          : kind === "light"
+            ? res.light?.entity_id
+            : res.switch?.entity_id) || name;
       this._status = {
         type: "success",
         text: `Created ${kind} entity ${entId}.`,
@@ -460,6 +480,51 @@ class RadioToolsPanel extends HTMLElement {
       };
     } finally {
       this._busy = false;
+      this._render();
+    }
+  }
+
+  async _deleteLight(lightId) {
+    if (!this._hass || !lightId) return;
+    this._busy = true;
+    this._render();
+    try {
+      const res = await this._hass.callWS({
+        type: "radio_tools/delete_light",
+        light_id: lightId,
+      });
+      this._lights = Array.isArray(res.lights) ? res.lights : [];
+      this._status = {
+        type: "info",
+        text: "Light entity removed.",
+      };
+    } catch (err) {
+      this._status = {
+        type: "error",
+        text: err?.message || "Failed to delete light entity",
+      };
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
+  async _callLightService(entityId, turnOn) {
+    if (!this._hass || !entityId) return;
+    try {
+      await this._hass.callService("light", turnOn ? "turn_on" : "turn_off", {
+        entity_id: entityId,
+      });
+      this._status = {
+        type: "success",
+        text: `Called light.${turnOn ? "turn_on" : "turn_off"} on ${entityId}.`,
+      };
+      this._render();
+    } catch (err) {
+      this._status = {
+        type: "error",
+        text: err?.message || `Failed to control ${entityId}`,
+      };
       this._render();
     }
   }
@@ -1022,11 +1087,39 @@ class RadioToolsPanel extends HTMLElement {
           .join("")
       : "";
 
-    const totalCreatedEntities = this._switches.length + this._buttons.length;
+    const totalCreatedEntities =
+      this._switches.length + this._lights.length + this._buttons.length;
     const entityRows =
       totalCreatedEntities === 0
-        ? `<div class="muted">No entities created yet. Use <strong>+ Create Switch</strong> or <strong>+ Add Button</strong> to create one.</div>`
+        ? `<div class="muted">No entities created yet. Use <strong>+ Create Switch</strong>, <strong>+ Create Light</strong>, or <strong>+ Add Button</strong> to create one.</div>`
         : [
+            ...this._lights.map((lt) => {
+              const summaryText = Object.entries(lt.summary || {})
+                .filter(([, v]) => v !== null && v !== undefined && v !== "")
+                .map(([k, v]) => `${k}=${v}`)
+                .join(", ");
+              return `
+                <div class="history-item">
+                  <div class="history-meta">
+                    <strong>${escapeHtml(lt.name)}${lt.dimmable ? ` <span class="badge">dimmable</span>` : ""}</strong>
+                    <span class="mono badge">${escapeHtml(lt.entity_id || "pending")}</span>
+                  </div>
+                  <div class="history-detail">${escapeHtml(lt.protocol_name)}${summaryText ? ` · <span class="mono">${escapeHtml(summaryText)}</span>` : ""}</div>
+                  <div class="history-actions">
+                    <span class="muted mono">${escapeHtml(lt.transmitter_entity_id)}</span>
+                    <div class="inline-btns">
+                      ${
+                        lt.entity_id
+                          ? `<button type="button" class="btn-small success" data-lt-on="${escapeHtml(lt.entity_id)}">ON</button>
+                             <button type="button" class="btn-small danger" data-lt-off="${escapeHtml(lt.entity_id)}">OFF</button>`
+                          : ""
+                      }
+                      <button type="button" class="btn-small" data-lt-del="${escapeHtml(lt.id)}">Delete</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }),
             ...this._switches.map((sw) => {
               const summaryText = Object.entries(sw.summary || {})
                 .filter(([, v]) => v !== null && v !== undefined && v !== "")
@@ -1793,7 +1886,10 @@ class RadioToolsPanel extends HTMLElement {
                     <button type="button" class="btn" id="btn-preview" ${this._busy ? "disabled" : ""}>Preview</button>
                     ${
                       isSwitchable
-                        ? `<button type="button" class="btn" id="btn-toggle-create-switch" ${this._busy || !this._selectedTransmitter ? "disabled" : ""}>+ Create Switch</button>`
+                        ? `
+                          <button type="button" class="btn" id="btn-toggle-create-switch" ${this._busy || !this._selectedTransmitter ? "disabled" : ""}>+ Create Switch</button>
+                          <button type="button" class="btn" id="btn-toggle-create-light" ${this._busy || !this._selectedTransmitter ? "disabled" : ""}>+ Create Light</button>
+                        `
                         : `<button type="button" class="btn" id="btn-toggle-create-button" ${this._busy || !this._selectedTransmitter ? "disabled" : ""}>+ Add Button</button>`
                     }
                   </div>
@@ -1805,10 +1901,30 @@ class RadioToolsPanel extends HTMLElement {
                             type="text"
                             id="new-entity-name"
                             value="${escapeHtml(this._newEntityName)}"
-                            placeholder="${this._showCreateEntity === "button" ? "Button name (e.g. Garage Door)" : "Switch name (e.g. Living Room Lamp)"}"
+                            placeholder="${
+                              this._showCreateEntity === "button"
+                                ? "Button name (e.g. Garage Door)"
+                                : this._showCreateEntity === "light"
+                                  ? "Light name (e.g. Living Room Lamp)"
+                                  : "Switch name (e.g. Coffee Maker)"
+                            }"
                           />
+                          ${
+                            this._showCreateEntity === "light" && proto?.dimmable
+                              ? `<label class="checkbox-row" style="margin-top: 0;">
+                                  <input type="checkbox" id="new-light-dimmable" ${this._newLightDimmable ? "checked" : ""} />
+                                  Dimmable (brightness slider)
+                                </label>`
+                              : ""
+                          }
                           <button type="button" class="btn primary" id="btn-confirm-create-entity" ${this._busy ? "disabled" : ""}>
-                            ${this._showCreateEntity === "button" ? "Save Button" : "Save Switch"}
+                            ${
+                              this._showCreateEntity === "button"
+                                ? "Save Button"
+                                : this._showCreateEntity === "light"
+                                  ? "Save Light"
+                                  : "Save Switch"
+                            }
                           </button>
                           <button type="button" class="btn" id="btn-cancel-create-entity" ${this._busy ? "disabled" : ""}>Cancel</button>
                         </div>`
@@ -2025,6 +2141,20 @@ class RadioToolsPanel extends HTMLElement {
       root.getElementById("new-entity-name")?.focus();
     });
 
+    root.getElementById("btn-toggle-create-light")?.addEventListener("click", () => {
+      this._showCreateEntity = this._showCreateEntity === "light" ? null : "light";
+      if (this._showCreateEntity && proto) {
+        this._newEntityName = this._suggestEntityName(proto, this._getParams(proto.id), "light");
+        this._newLightDimmable = Boolean(proto.dimmable);
+      }
+      this._render();
+      root.getElementById("new-entity-name")?.focus();
+    });
+
+    root.getElementById("new-light-dimmable")?.addEventListener("change", (ev) => {
+      this._newLightDimmable = Boolean(ev.target.checked);
+    });
+
     root.getElementById("btn-toggle-create-button")?.addEventListener("click", () => {
       this._showCreateEntity = this._showCreateEntity === "button" ? null : "button";
       if (this._showCreateEntity && proto) {
@@ -2071,6 +2201,24 @@ class RadioToolsPanel extends HTMLElement {
     root.querySelectorAll("[data-sw-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this._deleteSwitch(btn.dataset.swDel);
+      });
+    });
+
+    root.querySelectorAll("[data-lt-on]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._callLightService(btn.dataset.ltOn, true);
+      });
+    });
+
+    root.querySelectorAll("[data-lt-off]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._callLightService(btn.dataset.ltOff, false);
+      });
+    });
+
+    root.querySelectorAll("[data-lt-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._deleteLight(btn.dataset.ltDel);
       });
     });
 
