@@ -1565,7 +1565,8 @@ class RadioToolsPanel extends HTMLElement {
           flex-direction: column;
           gap: 8px;
           max-height: 360px;
-          overflow: auto;
+          overflow-y: auto;
+          overflow-x: hidden;
         }
         .history-item {
           padding: 10px;
@@ -1574,18 +1575,27 @@ class RadioToolsPanel extends HTMLElement {
           background: var(--primary-background-color, #fafafa);
           display: flex;
           flex-direction: column;
-          gap: 4px;
+          gap: 6px;
+          min-width: 0;
         }
         .history-meta, .history-actions {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
-          gap: 8px;
+          gap: 6px 8px;
           font-size: 12px;
+          min-width: 0;
+        }
+        .history-meta > *, .history-actions > span {
+          min-width: 0;
+          overflow-wrap: anywhere;
+          word-break: break-word;
         }
         .history-detail {
           font-size: 12px;
           color: var(--secondary-text-color, #555);
+          overflow-wrap: anywhere;
           word-break: break-word;
         }
         .btn-small {
@@ -1615,6 +1625,8 @@ class RadioToolsPanel extends HTMLElement {
         .inline-btns {
           display: flex;
           gap: 6px;
+          flex-shrink: 0;
+          margin-left: auto;
         }
         .create-box {
           margin-top: 12px;
